@@ -43,7 +43,7 @@ describe('hidden projects on the server', () => {
     const hidden = createHiddenProjectsStore(tmpFile());
     const boot = async () => {
       server?.close();
-      server = await startServer({ port: 0, staticDir, api: createApi(createFeed(async () => []), undefined, undefined, hidden, undefined, undefined, createProjectKindsStore(file)) });
+      server = await startServer({ port: 0, staticDir, api: createApi(createFeed(async () => []), undefined, undefined, hidden, undefined, createProjectKindsStore(file)) });
       return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     };
     const mark = (base: string, body: unknown) => fetch(`${base}/api/project-kinds`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
