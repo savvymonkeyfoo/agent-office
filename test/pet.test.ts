@@ -216,11 +216,11 @@ describe('muting the pet from its right-click menu', () => {
     expect(sent.at(-1)).toEqual({ type: 'voice', available: true, on: false });
   });
 
-  it('offers no mute while the office has no voice (Haiku off, or an older office)', async () => {
+  it('offers the mute while Haiku is off, since plain lines are still spoken, but not on an older office', async () => {
     const { petVoice } = await import('../src/client/pet/main.ts');
     const sent: unknown[] = [];
     await petVoice({ postMessage: (m) => sent.push(m) }, (async () => ({ ok: true, json: async () => ({ route: null, petVoice: true }) })) as unknown as typeof fetch).sync();
     await petVoice({ postMessage: (m) => sent.push(m) }, (async () => ({ ok: false })) as unknown as typeof fetch).sync();
-    expect(sent).toEqual([{ type: 'voice', available: false, on: true }, { type: 'voice', available: false, on: true }]);
+    expect(sent).toEqual([{ type: 'voice', available: true, on: true }, { type: 'voice', available: false, on: true }]);
   });
 });

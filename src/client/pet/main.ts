@@ -156,11 +156,12 @@ export function startPet(root: HTMLElement, { kind, officeUrl, createScene = cre
 /**
  * The pet's voice (the office's Haiku lines read out loud) is the office setting `petVoice`, the same switch as
  * the Catch me up panel. The desktop app's right-click menu shows it as "Mute voice": this tells it whether the
- * voice is on (`available` is false while Haiku is off, so there's nothing to mute) and switches it for it.
+ * voice is on and switches it for it. The office speaks plain lines even while Haiku is off, so the mute is offered
+ * whenever the office has the setting (`available` is false only for an older office without it).
  */
 export function petVoice(bridge: NativeBridge | null, request: typeof fetch = fetch) {
   const report = (state: { route?: unknown; petVoice?: unknown } | null) =>
-    bridge?.postMessage({ type: 'voice', available: !!state?.route, on: state?.petVoice !== false });
+    bridge?.postMessage({ type: 'voice', available: typeof state?.petVoice === 'boolean', on: state?.petVoice !== false });
   const sync = () => request('/api/assistant').then((r) => (r.ok ? r.json() : null), () => null).then(report, () => {});
   const set = (on: boolean) => request('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ petVoice: on }) })
     .then(() => sync(), () => {});
