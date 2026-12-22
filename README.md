@@ -87,34 +87,12 @@ npm run build:artifact   # writes dist/agent-office.html
 Publish `dist/agent-office.html` as an artifact that declares the `mcp` capability for `Claude Code Remote` → `list_sessions`.
 Click an agent to open its session on claude.ai. Got it is remembered in your browser only, and the usage panel is left out.
 
-## Haiku helpers
+## Catch-ups and questions
 
-Claude Haiku turns what the office sees into a few words:
-
-- **Catch me up** (the sparkle button, top right): come back after 20 minutes or more and the office opens
-  with a catch-up grouped into needs you, might be stuck, finished and still working, one line per thread. Projects
-  you have on show come first, hidden ones after. Click a thread to open its card. Press it any time for the last few hours.
-- **Ask the office**: type a question ("what's waiting on me?") in the same panel.
-- **The pet speaks**: when threads finish, ask for you or look stuck, the desktop pet says one line
-  and your computer reads it out loud (`say` on macOS). Untick *The desktop pet reads updates out loud* to keep it quiet.
-- **Might be stuck**: a working thread that sits on one checklist step for 45 minutes gets checked (its recent
-  activity, in cloud mode); if Haiku thinks it's looping or blocked, its card says why.
-
-Who pays:
-
-- With an API key just for the office, calls go to the Anthropic API and use that account's credit.
-  Put the key in `~/.agent-office/anthropic-key` (one line), or set `AGENT_OFFICE_ANTHROPIC_KEY`.
-  The office never uses `ANTHROPIC_API_KEY` or `ANTHROPIC_BASE_URL`, so a work key or gateway never pays.
-- Without one, it runs `claude -p --model haiku` on your claude.ai login (your plan's usage), unless
-  Claude Code's settings use a work key or gateway, in which case the helpers stay off.
-- On a computer where your employer's setup should pay (e.g. Claude Code through Microsoft Foundry), opt in with
-  `echo work > ~/.agent-office/haiku-provider` (or `AGENT_OFFICE_HAIKU=work`). This wins over an office API key on that computer.
-  With Microsoft Foundry, the office calls your endpoint directly, with `ANTHROPIC_FOUNDRY_BASE_URL` and
-  `ANTHROPIC_FOUNDRY_API_KEY` from your environment or Claude Code's settings. It tries `AGENT_OFFICE_WORK_MODEL`,
-  `ANTHROPIC_DEFAULT_HAIKU_MODEL`, `claude-haiku-5-5`, `claude-sonnet-5-5`, then your `ANTHROPIC_DEFAULT_SONNET_MODEL`, and keeps the first one
-  that's deployed. Other work setups run `claude -p --model haiku` as they are.
-- A day's calls are capped at 400 (`AGENT_OFFICE_HAIKU_DAILY`); each costs about a tenth of a cent.
-  `AGENT_OFFICE_HAIKU=0` turns the helpers off; `AGENT_OFFICE_HAIKU=api` allows only the API key.
+The office shows what your sessions are doing; it doesn't summarise them or answer questions about them.
+For a catch-up, or to ask or act on a thread, use Claude Duet, which works across your Claude Code sessions and projects.
+(Earlier versions had Haiku helpers for this. If you set them up, `~/.agent-office/anthropic-key`,
+`~/.agent-office/haiku-provider` and `~/.agent-office/settings.json` are no longer read and can be deleted.)
 
 ## Requirements
 
@@ -127,8 +105,7 @@ Works on macOS, Linux and Windows.
 ## Privacy
 
 Agent Office only reads local Claude Code data, and never sends anything anywhere except to Anthropic:
-cloud mode lists your sessions there, and the Haiku helpers (above) send session names, status, checklists
-and questions to Claude Haiku. `AGENT_OFFICE_HAIKU=0` turns those off.
+cloud mode lists your sessions there.
 
 - It runs `claude agents --json --all` and reads session transcripts in your Claude config folder
   (`$CLAUDE_CONFIG_DIR`, or `.claude` in your home folder).
