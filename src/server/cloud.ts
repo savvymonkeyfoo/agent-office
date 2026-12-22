@@ -196,15 +196,29 @@ const REFRESH_EVERY = 5 * 60_000;
 let lastRefresh = 0;
 let refreshNext = false;
 
-/** Work setups route Claude Code through an API key or gateway; those keys must never pay for the renewal. */
-export function usesWorkProvider(settings: unknown) {
-  const env = (settings as { env?: Record<string, unknown> } | null)?.env ?? {};
-  if ((settings as { apiKeyHelper?: unknown } | null)?.apiKeyHelper) return true;
-  return ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'CLAUDE_CODE_USE_FOUNDRY', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX']
-    .some((key) => env[key]);
+/** Keys that send Claude Code through a work API key or gateway (Foundry, Bedrock, Vertex) instead of the claude.ai login. */
+const WORK_KEYS = [
+  'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL',
+  'CLAUDE_CODE_USE_FOUNDRY', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX',
+  'ANTHROPIC_FOUNDRY_API_KEY', 'ANTHROPIC_FOUNDRY_BASE_URL', 'ANTHROPIC_FOUNDRY_RESOURCE',
+];
+
+/** Claude Code's settings keep `env` as an object, or (older files) a list of `KEY=value` strings. */
+export function settingsEnv(settings: unknown): Record<string, unknown> {
+  const env = (settings as { env?: unknown } | null)?.env;
+  if (Array.isArray(env)) {
+    return Object.fromEntries(env.filter((line): line is string => typeof line === 'string' && line.includes('='))
+      .map((line) => [line.slice(0, line.indexOf('=')).trim(), line.slice(line.indexOf('=') + 1)]));
+  }
+  return env && typeof env === 'object' ? env as Record<string, unknown> : {};
 }
 
-const WORK_KEYS = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'CLAUDE_CODE_USE_FOUNDRY', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX'];
+/** Work setups route Claude Code through an API key or gateway; those keys must never pay for the renewal. */
+export function usesWorkProvider(settings: unknown) {
+  if ((settings as { apiKeyHelper?: unknown } | null)?.apiKeyHelper) return true;
+  const env = settingsEnv(settings);
+  return WORK_KEYS.some((key) => env[key]);
+}
 
 // The same token endpoint and client id `claude` uses to renew its claude.ai login.
 const TOKEN_URL = 'https://platform.claude.com/v1/oauth/token';
@@ -228,7 +242,7 @@ export function renewedCredentials(saved: { claudeAiOauth: Record<string, unknow
  * Renews the claude.ai login the way `claude` does, then saves the new tokens back where `claude` keeps them,
  * so it carries on with them too. Talks only to Anthropic's login server: no model call, no work key or gateway.
  */
-async function renewLogin(): Promise<boolean> {
+export async function renewLogin(): Promise<boolean> {
   const mac = process.platform === 'darwin';
   const file = join(claudeConfigDir(), '.credentials.json');
   const raw = mac ? (await security(['find-generic-password', '-s', SERVICE, '-w']))?.trim() : (() => { try { return readFileSync(file, 'utf8'); } catch { return null; } })();
@@ -261,7 +275,7 @@ async function renewLogin(): Promise<boolean> {
  * prompt to the smallest model (`claude auth status` doesn't renew, but any request does).
  * That fallback is skipped when Claude Code's settings route it through a work key or gateway, so that never pays.
  */
-async function askClaudeToRefresh(env: NodeJS.ProcessEnv): Promise<void> {
+export async function askClaudeToRefresh(env: NodeJS.ProcessEnv): Promise<void> {
   if (Date.now() - lastRefresh < REFRESH_EVERY) return;
   lastRefresh = Date.now();
   if (await renewLogin().catch(() => false)) return;
