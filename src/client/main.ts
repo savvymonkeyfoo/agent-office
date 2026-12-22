@@ -25,6 +25,8 @@ export interface Office {
   onPick(handle: (key: string | null) => void): void;
   onHover(handle: (key: string | null, x: number, y: number) => void): void;
   select?(key: string | null): void;
+  /** Called after the office is rebuilt as another layout (into or out of the lab). */
+  onLayoutChange?(handle: () => void): void;
 }
 
 interface BootOptions {
@@ -95,7 +97,15 @@ export function boot({ createOffice }: BootOptions = {}) {
     if (selected) select(selected);
   }
 
-  return { applyFeed };
+  // The lab's panels only fill in the lab, so a switch into it (or out) shows the feed again (#7).
+  office.onLayoutChange?.(() => { if (last) applyFeed(last); });
+
+  /** The live feed dropped: say so, rather than leave the last agents looking current (#8). The next update clears it. */
+  function connectionLost() {
+    showStatus("Can't reach the office server. Reconnecting… (the agents shown may be out of date)", true);
+  }
+
+  return { applyFeed, connectionLost };
 }
 
 /** Dev builds only: `?idle=15` shows that many idle agents wandering, without a server (#89). */
@@ -117,5 +127,6 @@ if (!import.meta.env.VITEST) {
   } else if (app) {
     const events = new EventSource('/api/events');
     events.onmessage = (e) => app.applyFeed(JSON.parse(e.data));
+    events.onerror = () => app.connectionLost();
   }
 }
