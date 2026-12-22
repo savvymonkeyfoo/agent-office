@@ -39,6 +39,7 @@ export function createOfficeScene(host: HTMLElement) {
   let controller = new OfficeController({}, preset);
   /** The feed as last shown, to place everyone again when the layout changes. */
   let records: AgentRecord[] = [];
+  let layoutChanged: () => void = () => {};
   const characters = new Map<string, Character>();
   /** Walking out; kept until they're through the door. */
   const leaving = new Set<Character>();
@@ -107,6 +108,7 @@ export function createOfficeScene(host: HTMLElement) {
     office = view.setRows(controller.rows, preset);
     dog.placeAt(controller.dog.spot.dog, controller.dog.lying);
     apply(controller.update(records));
+    layoutChanged();
   }
 
   function apply(events: OfficeEvent[]) {
@@ -353,5 +355,9 @@ export function createOfficeScene(host: HTMLElement) {
   else if (debugActivity === 'planes') showPlaneThrowers();
   else if (debugActivity) showActivity(debugActivity);
 
-  return { show, onPick, onHover, select: (key: string | null) => { selected = key; } };
+  return {
+    show, onPick, onHover,
+    select: (key: string | null) => { selected = key; },
+    onLayoutChange: (handle: () => void) => { layoutChanged = handle; },
+  };
 }

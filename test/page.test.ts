@@ -62,3 +62,35 @@ describe('#10 quiet empty office', () => {
     expectHidden();
   });
 });
+
+const agent = (sessionId: string) =>
+  ({ id: sessionId, sessionId, name: sessionId, project: 'Agent Office', cwd: '', state: 'working' as const, lastMessage: null, branch: null, activity: [] });
+
+describe('glitches from the code review', () => {
+  it('#8 warns when the live feed drops, and the next update clears it', () => {
+    const app = quietOffice();
+    app.applyFeed([agent('a')]);
+    app.connectionLost();
+    expect(status().hidden).toBe(false);
+    expect(status().className).toContain('problem');
+    expect(status().textContent).toMatch(/Can.t reach the office server/);
+    app.applyFeed([agent('a')]);
+    expectHidden();
+  });
+
+  it('#7 fills the lab panels straight after switching into the lab, and empties them on the way out', () => {
+    let layoutChanged = () => {};
+    const app = boot({ createOffice: () => ({ show() {}, onPick() {}, onHover() {}, onLayoutChange: (h) => { layoutChanged = h; } }) })!;
+    const strip = document.getElementById('lab-strip')!;
+    app.applyFeed([agent('a'), agent('b')]);
+    expect(strip.textContent).toBe(''); // not in the lab yet
+
+    document.body.classList.add('lab');
+    layoutChanged();
+    expect(strip.textContent).toContain('2 working');
+
+    document.body.classList.remove('lab');
+    layoutChanged();
+    expect(strip.textContent).toBe('');
+  });
+});

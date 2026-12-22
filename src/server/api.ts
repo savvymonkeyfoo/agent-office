@@ -69,7 +69,8 @@ export function createApi(feed: Feed, acknowledged?: AckStore, usage?: UsageApi,
     if (path === '/api/hidden-projects' && hiddenProjects) {
       if (req.method === 'GET') {
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-        res.end(JSON.stringify(hiddenProjects.get()));
+        // null until a list has been saved: then a browser that hid projects first shares its own (#13).
+        res.end(JSON.stringify(hiddenProjects.saved()));
         return true;
       }
       if (req.method === 'PUT') {

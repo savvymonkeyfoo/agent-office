@@ -64,9 +64,12 @@ function readKinds(file: string): Record<string, ProjectKind> {
  * (the office in any browser, the desktop pet) hides the same ones.
  */
 export function createHiddenProjectsStore(file = hiddenProjectsFile()) {
+  /** null until a list has been saved, so a browser can tell "never set" from "everything shown again". */
   let projects = read(file);
   return {
-    get: () => [...projects],
+    get: () => [...(projects ?? [])],
+    /** The saved list, or null when none has been saved yet. */
+    saved: () => (projects ? [...projects] : null),
     set(next: string[]) {
       projects = [...new Set(next)];
       mkdirSync(path.dirname(file), { recursive: true });
@@ -83,10 +86,10 @@ export function projectList(value: unknown): string[] | null {
   return value.every((p) => typeof p === 'string' && p.length <= MAX_PROJECT_NAME) ? value : null;
 }
 
-function read(file: string): string[] {
+function read(file: string): string[] | null {
   try {
-    return projectList(JSON.parse(readFileSync(file, 'utf8'))) ?? [];
+    return projectList(JSON.parse(readFileSync(file, 'utf8')));
   } catch {
-    return [];
+    return null;
   }
 }

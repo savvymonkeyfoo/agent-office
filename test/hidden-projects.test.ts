@@ -60,9 +60,9 @@ describe('hidden projects on the server', () => {
     expect(hidden.get()).toEqual([]);
   });
 
-  it('starts empty, saves what the office sends, and reads it back after a restart', async () => {
+  it('starts with nothing saved, saves what the office sends, and reads it back after a restart', async () => {
     const { base, file } = await serve();
-    expect(await (await fetch(`${base}/api/hidden-projects`)).json()).toEqual([]);
+    expect(await (await fetch(`${base}/api/hidden-projects`)).json()).toBeNull();
     expect((await put(base, JSON.stringify(['40 South', 'Projects', '40 South']))).status).toBe(204);
     expect(await (await fetch(`${base}/api/hidden-projects`)).json()).toEqual(['40 South', 'Projects']);
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(['40 South', 'Projects']);
@@ -75,7 +75,15 @@ describe('hidden projects on the server', () => {
     expect((await put(base, '{"a":1}')).status).toBe(400);
     expect((await put(base, '[1]')).status).toBe(400);
     expect((await put(base, 'not json')).status).toBe(400);
+    expect(await (await fetch(`${base}/api/hidden-projects`)).json()).toBeNull();
+  });
+
+  it('#13 tells "everything shown again" apart from "never saved"', async () => {
+    const { base, file } = await serve();
+    expect((await put(base, '["Trading"]')).status).toBe(204);
+    expect((await put(base, '[]')).status).toBe(204);
     expect(await (await fetch(`${base}/api/hidden-projects`)).json()).toEqual([]);
+    expect(createHiddenProjectsStore(file).saved()).toEqual([]);
   });
 
   it('ignores a broken file', () => {
@@ -83,6 +91,7 @@ describe('hidden projects on the server', () => {
     createHiddenProjectsStore(file).set(['x']);
     writeFileSync(file, '{oops');
     expect(createHiddenProjectsStore(file).get()).toEqual([]);
+    expect(createHiddenProjectsStore(file).saved()).toBeNull();
   });
 });
 
@@ -106,12 +115,39 @@ describe('the office Projects panel keeps hidden projects on the server', () => 
     expect(el.querySelector<HTMLInputElement>('input[data-project="Trading"]')!.checked).toBe(false);
   });
 
-  it('shares what this browser hid when the server has nothing yet', async () => {
+  it('shares what this browser hid when the server has nothing saved yet', async () => {
+    localStorage.clear();
+    localStorage.setItem('agent-office:hidden-projects', JSON.stringify(['Trading']));
+    const { sync, saves } = fakeSync(null);
+    mountProjectFilter(document.createElement('aside'), () => {}, sync);
+    await vi.waitFor(() => expect(saves).toEqual([['Trading']]));
+  });
+
+  it("#13 shows a project again everywhere once it's shown again on another computer", async () => {
     localStorage.clear();
     localStorage.setItem('agent-office:hidden-projects', JSON.stringify(['Trading']));
     const { sync, saves } = fakeSync([]);
-    mountProjectFilter(document.createElement('aside'), () => {}, sync);
-    await vi.waitFor(() => expect(saves).toEqual([['Trading']]));
+    let changes = 0;
+    const filter = mountProjectFilter(document.createElement('aside'), () => { changes += 1; }, sync);
+    await vi.waitFor(() => expect(changes).toBe(1));
+    expect(filter.filter(records)).toHaveLength(2);
+    expect(saves).toEqual([]); // this browser's old list isn't pushed back over the server's
+    expect(JSON.parse(localStorage.getItem('agent-office:hidden-projects')!)).toEqual([]);
+  });
+
+  it('#14 picks up projects hidden elsewhere when the office comes back into view', async () => {
+    localStorage.clear();
+    let saved: string[] = [];
+    const sync: HiddenSync = { load: async () => saved, save: () => {} };
+    let changes = 0;
+    const filter = mountProjectFilter(document.createElement('aside'), () => { changes += 1; }, sync);
+    await Promise.resolve();
+    expect(filter.filter(records)).toHaveLength(2);
+
+    saved = ['Trading'];
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.waitFor(() => expect(filter.filter(records).map((r) => r.sessionId)).toEqual(['a']));
+    expect(changes).toBe(1);
   });
 
   it('saves each tick to the server', () => {

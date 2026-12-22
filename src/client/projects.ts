@@ -23,7 +23,7 @@ function save(key: string, value: unknown) {
 
 /** Where else a list of project names is kept: the office server, so the desktop pet and other browsers agree. */
 export interface ListSync {
-  /** The saved list; null when there isn't one (or the server can't be reached). */
+  /** The saved list; null when none has been saved yet (or the server can't be reached). */
   load(): Promise<string[] | null>;
   save(projects: string[]): void;
 }
@@ -61,17 +61,25 @@ export const serverKindsSync: KindsSync = {
   },
 };
 
-/** A set of names kept in this browser and, with `sync`, on the server (whose copy wins). */
+/**
+ * A set of names kept in this browser and, with `sync`, on the server. The server's copy wins,
+ * an empty one included, and is read again whenever the office comes back into view (#13, #14).
+ */
 function syncedSet(key: string, sync: ListSync | undefined, onLoad: () => void) {
   const set = new Set<string>(load<string[]>(key, []));
-  // A browser that kept names before the server did shares its own.
-  sync?.load().then((saved) => {
-    if (!saved || (!saved.length && set.size)) { if (set.size) sync.save([...set]); return; }
+  const refresh = () => sync?.load().then((saved) => {
+    // Nothing saved on the server yet: a browser that kept names first shares its own.
+    if (!saved) { if (set.size) sync.save([...set]); return; }
+    if (saved.length === set.size && saved.every((name) => set.has(name))) return;
     set.clear();
     for (const name of saved) set.add(name);
     save(key, [...set]);
     onLoad();
   });
+  refresh();
+  if (sync && typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
+  }
   return {
     has: (name: string) => set.has(name),
     toggle(name: string, on: boolean) {
