@@ -39,8 +39,8 @@ function readUsage(): UsagePayload {
   return { tracking: trackingStatus(tracking), limits, projects: weeklyTokens(projectsDir, weekStart(limits.weekly, now)) };
 }
 const usage = { read: readUsage, enable: () => (enableTracking(tracking), readUsage()) };
-// NOTIFY=0 turns off the Mac notification when a cloud session starts needing you.
-const notifyNeeds = process.env.NOTIFY === '0' ? () => {} : createNeedsNotifier();
+// Desktop notifications when a cloud session starts needing you are off unless NOTIFY=1.
+const notifyNeeds = process.env.NOTIFY === '1' ? createNeedsNotifier() : () => {};
 const haiku = createHaiku();
 const settings = createSettingsStore();
 // The pet's lines are read out loud here, in the computer's own voice, while a pet is listening and its voice is on.
